@@ -32,7 +32,8 @@ private fun timeText(ms: Long): String =
 
 /** Compact status row in the home header: online/offline, pending changes, last sync. */
 @Composable
-fun SyncBar(onClick: () -> Unit) {
+fun SyncBar(light: Boolean = false, onClick: () -> Unit) {
+    val fg = if (light) Color(0xFF1F2937) else Color.White
     val u = Sync.ui
     val dot = when { !u.loggedIn -> Color(0xFFCBD5E1); u.running -> Amber; !u.online -> Red; u.failed > 0 -> Color(0xFFEA580C); u.pending > 0 -> Amber; else -> Color(0xFF4ADE80) }
     val text = when {
@@ -44,14 +45,14 @@ fun SyncBar(onClick: () -> Unit) {
         else -> "متزامن • آخر مزامنة ${timeText(u.lastSync)}"
     }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.13f)).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (light) Color(0xFFF3F4F6) else Color.White.copy(alpha = 0.13f)).clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(dot))
         Spacer(Modifier.width(8.dp))
-        Text(text, color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-        Text("⟳", color = Color.White, fontSize = 18.sp, modifier = Modifier.clickable { if (u.loggedIn) Sync.requestSync() else onClick() })
+        Text(text, color = fg, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        Text("⟳", color = fg, fontSize = 18.sp, modifier = Modifier.clickable { if (u.loggedIn) Sync.requestSync() else onClick() })
     }
 }
 

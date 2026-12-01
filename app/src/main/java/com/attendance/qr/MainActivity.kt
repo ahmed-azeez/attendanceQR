@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.LayoutDirection
 val Teal = Color(0xFF0F766E)
 val TealDark = Color(0xFF134E4A)
 val Amber = Color(0xFFF59E0B)
-val Bg = Color(0xFFF4F7F8)
+val Bg = Color(0xFFF1EEE8)  // light beige page background
 val MutedText = Color(0xFF64748B)
 val Green = Color(0xFF16A34A)
 val Red = Color(0xFFDC2626)
@@ -43,7 +43,7 @@ fun Root() {
     var session by remember { mutableStateOf<String?>(null) }
     val cls = Store.classes.find { it.id == openId }
     BackHandler(openId != null) { openId = null }
-    if (cls == null) HomeScreen(onOpen = { openId = it; session = null }, onCodeScreen = { welcome = true })
+    if (cls == null) MainShell(onOpen = { openId = it; session = null }, onCodeScreen = { welcome = true })
     else {
         val s = cls.sessions.find { it.id == session } ?: cls.sessions.lastOrNull()
         ClassScreen(cls, s?.id, { session = it }, { openId = null })

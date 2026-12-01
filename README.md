@@ -1,5 +1,18 @@
 # حضور الطلاب (Attendance QR) — v2.0 with web sync
 
+## What changed in v2.6 — bottom navigation bar
+
+- New bottom bar with 5 tabs: المواد • تصدير QR • إضافة مادة • مزامنة • إعدادات (`NavBar.kt`).
+- Look: white bar with rounded top corners on a light beige background; thin gray outline icons with small gray labels;
+  the active tab's icon sits in a green (#7CB342) circle that floats above the bar in a soft concave notch; its label is bold black.
+- Switch animation (~700 ms): the circle sinks into a shallow notch (half-dome), the notch + dome slide to the new tab
+  (ease-in-out), then the circle rises again with a soft spring. The bar is one Canvas path; notch x-position, notch depth
+  and the circle are driven by the same two animated values, so they move as one.
+- «المواد» = subject list; «تصدير QR» = QR export page; «إضافة مادة» and «مزامنة» open their dialogs (the bubble returns to
+  the previous page when the dialog closes); «إعدادات» = account (teacher code / sign out), sync, stage-file import, app info.
+- The home header no longer has the ⋮ menu, the QR / stage-file buttons or the floating «إضافة مادة» button (all moved to the bar).
+- versionCode 8 / versionName 2.6.
+
 ## What changed in v2.5
 
 - Scanner: clean view — no top bar (attendance count / close button) and no instruction text. The «⏹ إنهاء المسح» button

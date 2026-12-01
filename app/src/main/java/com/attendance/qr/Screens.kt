@@ -48,26 +48,8 @@ import java.io.File
 
 // ---------------------------------------------------------------- Home
 @Composable
-fun HomeScreen(onOpen: (String) -> Unit, onCodeScreen: () -> Unit) {
-    var showAdd by remember { mutableStateOf(false) }
-    var menuOpen by remember { mutableStateOf(false) }
-    var showLogout by remember { mutableStateOf(false) }
+fun HomeScreen(onOpen: (String) -> Unit) {
     var showSync by remember { mutableStateOf(false) }
-    var showQr by remember { mutableStateOf(false) }
-    var rosterResult by remember { mutableStateOf<RosterResult?>(null) }
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    // roster import: administrators (or the phone used without an account)
-    val canEditRoster = !Sync.ui.loggedIn || Sync.ui.role in setOf("super_admin", "admin", "dept_admin")
-    val rosterPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            try {
-                val list = withContext(Dispatchers.IO) { Importer.read(ctx, uri) }
-                if (list.isEmpty()) Toast.makeText(ctx, "لم يتم العثور على طلاب في الملف", Toast.LENGTH_LONG).show()
-                else rosterResult = Store.importRoster(list)
-            } catch (e: Exception) { Toast.makeText(ctx, e.message ?: "تعذّر قراءة الملف", Toast.LENGTH_LONG).show() }
-        }
-    }
     var query by remember { mutableStateOf("") }
     // filters (القسم / المرحلة / المجموعة / الفصل الدراسي) — kept while the app is open
     var fDept by rememberSaveable { mutableStateOf("") }
@@ -92,19 +74,10 @@ fun HomeScreen(onOpen: (String) -> Unit, onCodeScreen: () -> Unit) {
 
     Scaffold(
         containerColor = Bg,
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showAdd = true },
-                containerColor = Teal, contentColor = Color.White,
-                shape = RoundedCornerShape(18.dp),
-                icon = { Icon(Icons.Default.Add, null) },
-                text = { Text("إضافة مادة", fontWeight = FontWeight.Bold) }
-            )
-        }
     ) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
-            contentPadding = PaddingValues(bottom = 100.dp),
+            contentPadding = PaddingValues(bottom = NAV_SPACE),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             item {
@@ -113,21 +86,7 @@ fun HomeScreen(onOpen: (String) -> Unit, onCodeScreen: () -> Unit) {
                         .background(Brush.verticalGradient(listOf(Teal, TealDark)), RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
                         .padding(horizontal = 22.dp, vertical = 26.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("AttendanceQR", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        // options: account / sync, sign out and enter another teacher code
-                        Box {
-                            IconButton(onClick = { menuOpen = true }, Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f))) {
-                                Icon(Icons.Default.MoreVert, "خيارات", tint = Color.White)
-                            }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                if (Sync.ui.loggedIn) Text(Sync.ui.user, fontWeight = FontWeight.Bold, color = TealDark, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                                DropdownMenuItem(text = { Text("المزامنة والحساب") }, leadingIcon = { Text("⟳") }, onClick = { menuOpen = false; showSync = true })
-                                if (Sync.ui.loggedIn) DropdownMenuItem(text = { Text("تسجيل الخروج وإدخال رمز جديد", color = Red) }, leadingIcon = { Text("⎋", color = Red) }, onClick = { menuOpen = false; showLogout = true })
-                                else DropdownMenuItem(text = { Text("الدخول برمز الأستاذ") }, leadingIcon = { Text("🔑") }, onClick = { menuOpen = false; onCodeScreen() })
-                            }
-                        }
-                    }
+                    Text("AttendanceQR", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     Text("حضور الطلاب", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(5.dp))
@@ -140,13 +99,6 @@ fun HomeScreen(onOpen: (String) -> Unit, onCodeScreen: () -> Unit) {
                     }
                     Spacer(Modifier.height(14.dp))
                     SyncBar { showSync = true }
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (canEditRoster) Button(onClick = { rosterPicker.launch(arrayOf("*/*")) }, Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.18f))) { Text("📚 ملف طلاب المرحلة", fontSize = 13.sp, textAlign = TextAlign.Center) }
-                        Button(onClick = { showQr = true }, Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Amber)) { Text("🔳 تصدير رموز QR", fontSize = 13.sp, textAlign = TextAlign.Center) }
-                    }
                     if (Store.roster.isNotEmpty()) Text("سجل الطلاب: ${Store.roster.size} طالب", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
@@ -210,31 +162,11 @@ fun HomeScreen(onOpen: (String) -> Unit, onCodeScreen: () -> Unit) {
         }
     }
     if (showSync) SyncDialog { showSync = false }
-    if (showLogout) LogoutDialog(onDismiss = { showLogout = false }, onDone = { showLogout = false; onCodeScreen() })
-    if (showQr) QrExportDialog { showQr = false }
-    rosterResult?.let { r ->
-        AlertDialog(
-            onDismissRequest = { rosterResult = null },
-            title = { Text("نتيجة استيراد ملف المرحلة", fontWeight = FontWeight.Bold) },
-            text = {
-                Text("طلاب جدد: ${r.added}\nتحديث بيانات: ${r.updated}\nأرقام مولّدة تلقائيًا: ${r.generated}\nأُضيفوا إلى قوائم المواد: ${r.distributed}" +
-                    (if (r.skipped > 0) "\nصفوف متخطاة (بلا اسم أو مكررة): ${r.skipped}" else "") +
-                    "\n\nكل مادة تأخذ طلاب قسمها ومرحلتها ومجموعتها تلقائيًا، والمادة بلا مجموعة تأخذ كل مجموعات المرحلة.")
-            },
-            confirmButton = { TextButton(onClick = { rosterResult = null }) { Text("تم", color = Teal, fontWeight = FontWeight.Bold) } }
-        )
-    }
-    if (showAdd) SubjectDialog(
-        title = "مادة جديدة",
-        initial = SubjectInfo(department = fDept, stage = fStage, grp = fGrp, semester = fSem),
-        copyChoices = all.filter { it.students.isNotEmpty() },
-        onDismiss = { showAdd = false }
-    ) { info, copyFrom -> showAdd = false; onOpen(Store.addClass(info, copyFrom)) }
 }
 
-/** QR codes for a department / stage / group from the roster (or every subject's students if the roster is empty). */
+/** Bottom-bar page «تصدير QR»: QR codes for a department / stage / group from the roster (or every subject's students). */
 @Composable
-private fun QrExportDialog(onDismiss: () -> Unit) {
+fun QrExportPage() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var fDept by remember { mutableStateOf("") }
@@ -258,12 +190,11 @@ private fun QrExportDialog(onDismiss: () -> Unit) {
             finally { busy = false }
         }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("تصدير رموز QR", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (src.isEmpty()) Text("لا يوجد طلاب بعد — استورد ملف طلاب المرحلة أولًا", color = MutedText)
+    Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(bottom = NAV_SPACE)) {
+        PageHeader("تصدير رموز QR", "بطاقات للطباعة أو صور ترسل للطلاب — الرمز ثابت لكل طالب")
+        Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (src.isEmpty()) Text("لا يوجد طلاب بعد — استورد ملف طلاب المرحلة أولًا من «إعدادات»", color = MutedText)
                 else {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterMenu("كل الأقسام", opts { it.dept }, fDept) { fDept = it }
@@ -278,9 +209,8 @@ private fun QrExportDialog(onDismiss: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = Amber)) { Text("🗜 صور PNG (ZIP)") }
                 }
             }
-        },
-        confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
-    )
+        }
+    }
 }
 
 /** One subject in the home list: name, stage / group / semester / classroom tags, teacher, counters. */
