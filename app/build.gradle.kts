@@ -10,8 +10,8 @@ android {
         applicationId = "com.hudoori.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
     // one fixed key: every new APK installs over the previous one and keeps the phone's data
     signingConfigs {

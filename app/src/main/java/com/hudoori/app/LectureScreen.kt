@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -44,10 +45,10 @@ fun LectureScreen(id: String, startScan: Boolean, onBack: () -> Unit) {
             when (filter) { "in" -> stt == "present" || stt == "late"; "out" -> stt == "absent"; "other" -> stt == "excused" || stt == "leave"; else -> true }
     }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 120.dp)) {
             item {
                 GradientHeader(l.title + if (l.locked) " 🔒" else "", "${s.name} · ${dayName(l.date)} ${l.date} · ${l.time}", top = s.place(), onBack = onBack,
-                    trailing = { HeaderButton("تصدير") { exportOpen = true }; Spacer(Modifier.width(6.dp)); HeaderButton("خيارات") { menu = true } }) {
+                    ) {
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("$att", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
@@ -94,6 +95,21 @@ fun LectureScreen(id: String, startScan: Boolean, onBack: () -> Unit) {
             if (all.isEmpty()) item { EmptyState("🎓", "لا يوجد طلاب في هذه المحاضرة", "طلاب المادة يأتون من شعبتها: ${s.place()}") }
             studentRows(shown, l)
         }
+        // thumb bar: share the attendance list in one tap, options next to it
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .shadow(16.dp, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(Color.White)
+            .navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = { exportOpen = true }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Color.White)) {
+                Text("📤  مشاركة قائمة الحضور ($att)", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
+            OutlinedButton(onClick = { menu = true }, modifier = Modifier.height(54.dp), shape = RoundedCornerShape(14.dp),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, Indigo)) {
+                Text("⋯ خيارات", color = Indigo, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+        }
         BusyOverlay(busy)
     }
     if (menu) ActionsDialog(l.title, listOf<Pair<String, () -> Unit>>(
@@ -105,7 +121,7 @@ fun LectureScreen(id: String, startScan: Boolean, onBack: () -> Unit) {
         "📊 كشف المحاضرة (Excel)" to { scope.exportFile(ctx, Exports.XLSX, { busy = it }) { Exports.lectureXlsx(ctx, s, l) } },
         "🗑 حذف المحاضرة" to { confirmDelete = true }
     )) { menu = false }
-    if (exportOpen) ActionsDialog("تصدير الطلبة الممسوحين ($att)", listOf<Pair<String, () -> Unit>>(
+    if (exportOpen) ActionsDialog("مشاركة قائمة الحضور — $att طالب", listOf<Pair<String, () -> Unit>>(
         "📄 PDF — قائمة الحاضرين" to { scope.exportFile(ctx, Exports.PDF, { busy = it }) { Exports.attendeesPdf(ctx, s, l) } },
         "📝 Word — قائمة الحاضرين" to { scope.exportFile(ctx, Exports.DOCX, { busy = it }) { Exports.attendeesDocx(ctx, s, l) } },
         "📄 PDF — كل الطلاب مع حالاتهم" to { scope.exportFile(ctx, Exports.PDF, { busy = it }) { Exports.lecturePdf(ctx, s, l) } },

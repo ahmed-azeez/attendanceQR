@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -266,19 +267,19 @@ fun ConfirmDialog(title: String, text: String, confirm: String, danger: Boolean 
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } })
 }
 
-/** Bottom-sheet style menu of actions (used for exports). */
+/** Bottom sheet of actions (exports, options): sits under the thumb. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActionsDialog(title: String, actions: List<Pair<String, () -> Unit>>, onDismiss: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(title, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                actions.forEach { (label, f) ->
-                    Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SoftIndigo).clickable { onDismiss(); f() }.padding(horizontal = 16.dp, vertical = 14.dp))
-                }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Ink, modifier = Modifier.padding(bottom = 6.dp))
+            actions.forEach { (label, f) ->
+                Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SoftIndigo).clickable { onDismiss(); f() }.padding(horizontal = 16.dp, vertical = 15.dp))
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } })
+        }
+    }
 }
 
 @Composable
