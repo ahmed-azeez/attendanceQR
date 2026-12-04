@@ -58,7 +58,7 @@ fun SyncBar(light: Boolean = false, onClick: () -> Unit) {
 
 /** Login + sync details (server, user, pending/failed changes, sync now, retry, logout). */
 @Composable
-fun SyncDialog(onDismiss: () -> Unit) {
+fun SyncDialog(asPage: Boolean = false, onDismiss: () -> Unit) {
     val u = Sync.ui
     val scope = rememberCoroutineScope()
     var server by remember { mutableStateOf(u.server) }
@@ -68,10 +68,8 @@ fun SyncDialog(onDismiss: () -> Unit) {
     var pass by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (u.loggedIn) "المزامنة مع لوحة الويب" else "تسجيل الدخول للمزامنة", fontWeight = FontWeight.Bold) },
-        text = {
+    val title = if (u.loggedIn) "المزامنة مع لوحة الويب" else "تسجيل الدخول للمزامنة"
+    val form: @Composable () -> Unit = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!u.loggedIn) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -105,7 +103,33 @@ fun SyncDialog(onDismiss: () -> Unit) {
                 (err ?: u.error)?.let { Text(it, color = Red, fontSize = 13.sp) }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Amber)
             }
-        },
+    }
+    val doCode = { busy = true; err = null; scope.launch { val e = Sync.loginWithCode(code); busy = false; if (e == null) { if (!asPage) onDismiss() } else err = e }; Unit }
+    val doLogin = { busy = true; err = null; scope.launch { val e = Sync.login(server, user, pass); busy = false; if (e == null) { if (!asPage) onDismiss() } else err = e }; Unit }
+    if (asPage) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = NAV_SPACE)) {
+            PageHeader(title, if (u.loggedIn) "التغييرات تُرسل تلقائيًا عند الاتصال" else "يعمل التطبيق دون إنترنت حتى تسجّل الدخول")
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp)) { form() }
+            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val big = Modifier.fillMaxWidth().height(52.dp)
+                if (!u.loggedIn && byCode) Button(onClick = doCode, enabled = !busy && code.length == 6, modifier = big, shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Teal)) { Text("دخول", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                else if (!u.loggedIn) Button(onClick = doLogin, enabled = !busy && user.isNotBlank() && pass.isNotEmpty(), modifier = big, shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Teal)) { Text("تسجيل الدخول", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                else {
+                    Button(onClick = { Sync.requestSync() }, enabled = !u.running, modifier = big, shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Teal)) { Text("⟳  مزامنة الآن", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                    if (u.failed > 0) OutlinedButton(onClick = { Sync.retryFailed() }, modifier = big, shape = RoundedCornerShape(14.dp)) { Text("إعادة المحاولة للعمليات الفاشلة") }
+                    TextButton(onClick = { Sync.logout() }, modifier = Modifier.fillMaxWidth()) { Text("تسجيل الخروج", color = Red, fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, fontWeight = FontWeight.Bold) },
+        text = { form() },
         confirmButton = {
             if (!u.loggedIn && byCode) TextButton(enabled = !busy && code.length == 6, onClick = {
                 busy = true; err = null

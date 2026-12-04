@@ -177,7 +177,7 @@ fun AppBottomBar(selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -
                 val labelColor by animateColorAsState(if (sel) Teal else NavGray, tween(220), label = "lbl")
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
-                        .clickable(remember { MutableInteractionSource() }, indication = null) { if (!sel) onSelect(i) else if (i == TAB_ADD || i == TAB_SYNC) onSelect(i) },
+                        .clickable(remember { MutableInteractionSource() }, indication = null) { if (!sel) onSelect(i) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom
                 ) {
                     Icon(tab.outline, tab.label, tint = NavGray, modifier = Modifier.size(24.dp).graphicsLayer {
@@ -202,25 +202,26 @@ fun AppBottomBar(selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -
 @Composable
 fun MainShell(onOpen: (String) -> Unit, onCodeScreen: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(TAB_SUBJECTS) }
-    var action by remember { mutableStateOf<Int?>(null) }
-    BackHandler(page != TAB_SUBJECTS && action == null) { page = TAB_SUBJECTS }
+    var formKey by remember { mutableStateOf(0) }
+    BackHandler(page != TAB_SUBJECTS) { page = TAB_SUBJECTS }
     Box(Modifier.fillMaxSize().background(Bg)) {
         when (page) {
             TAB_QR -> QrExportPage()
-            TAB_SETTINGS -> SettingsPage(onCodeScreen)
-            else -> HomeScreen(onOpen)
+            TAB_SETTINGS -> SettingsPage(onCodeScreen, onSync = { page = TAB_SYNC })
+            TAB_ADD -> key(formKey) {
+                SubjectDialog(
+                    title = "مادة جديدة",
+                    initial = SubjectInfo(),
+                    copyChoices = Store.classes.filter { it.students.isNotEmpty() },
+                    asPage = true,
+                    onDismiss = { page = TAB_SUBJECTS; formKey++ }
+                ) { info, copyFrom -> page = TAB_SUBJECTS; formKey++; onOpen(Store.addClass(info, copyFrom)) }
+            }
+            TAB_SYNC -> SyncDialog(asPage = true) { page = TAB_SUBJECTS }
+            else -> HomeScreen(onOpen, onSync = { page = TAB_SYNC })
         }
-        AppBottomBar(action ?: page, Modifier.align(Alignment.BottomCenter)) { i ->
-            if (i == TAB_ADD || i == TAB_SYNC) action = i else { page = i; action = null }
-        }
+        AppBottomBar(page, Modifier.align(Alignment.BottomCenter)) { page = it }
     }
-    if (action == TAB_ADD) SubjectDialog(
-        title = "مادة جديدة",
-        initial = SubjectInfo(),
-        copyChoices = Store.classes.filter { it.students.isNotEmpty() },
-        onDismiss = { action = null }
-    ) { info, copyFrom -> action = null; onOpen(Store.addClass(info, copyFrom)) }
-    if (action == TAB_SYNC) SyncDialog { action = null }
 }
 
 /** Gradient page title (same look as the home header). */
@@ -259,11 +260,10 @@ private fun InfoLine(k: String, v: String) {
 
 /** «إعدادات»: account (code / sign out), sync, stage file import, app info. */
 @Composable
-fun SettingsPage(onCodeScreen: () -> Unit) {
+fun SettingsPage(onCodeScreen: () -> Unit, onSync: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val u = Sync.ui
-    var showSync by remember { mutableStateOf(false) }
     var showLogout by remember { mutableStateOf(false) }
     var rosterResult by remember { mutableStateOf<RosterResult?>(null) }
     // roster import: administrators (or the phone used without an account)
@@ -290,12 +290,12 @@ fun SettingsPage(onCodeScreen: () -> Unit) {
                 Text("التطبيق يعمل الآن على هذا الهاتف فقط (بدون مزامنة).", fontSize = 13.sp, color = MutedText)
                 Button(onClick = onCodeScreen, Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Teal)) { Text("🔑 الدخول برمز الأستاذ") }
-                OutlinedButton(onClick = { showSync = true }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("دخول المسؤول باسم المستخدم") }
+                OutlinedButton(onClick = { onSync() }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("دخول المسؤول باسم المستخدم") }
             }
         }
         SettingsCard("المزامنة") {
-            SyncBar(light = true) { showSync = true }
-            OutlinedButton(onClick = { showSync = true }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("تفاصيل المزامنة") }
+            SyncBar(light = true) { onSync() }
+            OutlinedButton(onClick = { onSync() }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("تفاصيل المزامنة") }
         }
         if (canEditRoster) SettingsCard("سجل الطلاب") {
             Text("ملف Excel واحد للمرحلة: ت • الاسم • القسم • المرحلة • المجموعة • رقم الهاتف. يوزّع التطبيق الطلاب على المواد تلقائيًا.", fontSize = 13.sp, color = MutedText)
@@ -309,7 +309,6 @@ fun SettingsPage(onCodeScreen: () -> Unit) {
             InfoLine("هذا الجهاز", u.deviceId)
         }
     }
-    if (showSync) SyncDialog { showSync = false }
     if (showLogout) LogoutDialog(onDismiss = { showLogout = false }, onDone = { showLogout = false; onCodeScreen() })
     rosterResult?.let { r ->
         AlertDialog(

@@ -10,8 +10,8 @@ android {
         applicationId = "com.attendance.qr"
         minSdk = 26
         targetSdk = 34
-        versionCode = 9
-        versionName = "2.7"
+        versionCode = 10
+        versionName = "2.8"
     }
     // one fixed key so every new APK installs over the previous one (keeps the phone's data)
     signingConfigs {

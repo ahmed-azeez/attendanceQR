@@ -48,8 +48,7 @@ import java.io.File
 
 // ---------------------------------------------------------------- Home
 @Composable
-fun HomeScreen(onOpen: (String) -> Unit) {
-    var showSync by remember { mutableStateOf(false) }
+fun HomeScreen(onOpen: (String) -> Unit, onSync: () -> Unit = {}) {
     var query by remember { mutableStateOf("") }
     // filters (القسم / المرحلة / المجموعة / الفصل الدراسي) — kept while the app is open
     var fDept by rememberSaveable { mutableStateOf("") }
@@ -98,7 +97,7 @@ fun HomeScreen(onOpen: (String) -> Unit) {
                         HomeMetric("المحاضرات", totalSessions.toString(), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(14.dp))
-                    SyncBar { showSync = true }
+                    SyncBar { onSync() }
                     if (Store.roster.isNotEmpty()) Text("سجل الطلاب: ${Store.roster.size} طالب", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
@@ -161,7 +160,6 @@ fun HomeScreen(onOpen: (String) -> Unit) {
             }
         }
     }
-    if (showSync) SyncDialog { showSync = false }
 }
 
 /** Bottom-bar page «تصدير QR»: QR codes for a department / stage / group from the roster (or every subject's students). */
@@ -279,7 +277,7 @@ private fun SuggestField(label: String, value: String, options: List<String>, on
  * the same fields as «إضافة مادة» on the web dashboard. [copyChoices] (new subject only) copies another subject's student list.
  */
 @Composable
-fun SubjectDialog(title: String, initial: SubjectInfo, copyChoices: List<ClassItem>, onDismiss: () -> Unit, onSave: (SubjectInfo, String?) -> Unit) {
+fun SubjectDialog(title: String, initial: SubjectInfo, copyChoices: List<ClassItem>, asPage: Boolean = false, onDismiss: () -> Unit, onSave: (SubjectInfo, String?) -> Unit) {
     var name by remember { mutableStateOf(initial.name) }
     var teacher by remember { mutableStateOf(initial.teacher) }
     var semester by remember { mutableStateOf(initial.semester) }
@@ -293,10 +291,7 @@ fun SubjectDialog(title: String, initial: SubjectInfo, copyChoices: List<ClassIt
     var err by remember { mutableStateOf(false) }
     var errPlace by remember { mutableStateOf(false) }
     val all = Store.classes
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, fontWeight = FontWeight.Bold) },
-        text = {
+    val form: @Composable () -> Unit = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it; err = false }, Modifier.fillMaxWidth(), label = { Text("اسم المادة *") }, singleLine = true,
                     isError = err, shape = RoundedCornerShape(14.dp))
@@ -331,14 +326,29 @@ fun SubjectDialog(title: String, initial: SubjectInfo, copyChoices: List<ClassIt
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (name.isBlank()) err = true
-                else if (department.isBlank() || stage.isBlank()) errPlace = true
-                else onSave(SubjectInfo(name.trim(), teacher.trim(), semester.trim(), department.trim(), stage.trim(), grp.trim(), room.trim(), planned.toIntOrNull() ?: 0), copyFrom?.id)
-            }) { Text("حفظ", color = Teal, fontWeight = FontWeight.Bold) }
-        },
+    }
+    val save: () -> Unit = {
+        if (name.isBlank()) err = true
+        else if (department.isBlank() || stage.isBlank()) errPlace = true
+        else onSave(SubjectInfo(name.trim(), teacher.trim(), semester.trim(), department.trim(), stage.trim(), grp.trim(), room.trim(), planned.toIntOrNull() ?: 0), copyFrom?.id)
+    }
+    if (asPage) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = NAV_SPACE)) {
+            PageHeader(title, "القسم والمرحلة مطلوبان · المجموعة فارغة = كل مجموعات المرحلة")
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp)) { form() }
+            Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = save, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Teal)) { Text("حفظ المادة", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(14.dp)) { Text("إلغاء") }
+            }
+        }
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, fontWeight = FontWeight.Bold) },
+        text = { form() },
+        confirmButton = { TextButton(onClick = save) { Text("حفظ", color = Teal, fontWeight = FontWeight.Bold) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
 }
