@@ -42,7 +42,7 @@ data class SyncUi(
  */
 object Sync {
     const val DEFAULT_SERVER = "https://app.attendanceqr.workers.dev"
-    const val APP_VERSION = "2.8"
+    const val APP_VERSION = "2.8.1"
     var ui by mutableStateOf(SyncUi())
         private set
 

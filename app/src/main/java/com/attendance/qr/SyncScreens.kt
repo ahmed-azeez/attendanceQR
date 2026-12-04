@@ -107,9 +107,10 @@ fun SyncDialog(asPage: Boolean = false, onDismiss: () -> Unit) {
     val doCode = { busy = true; err = null; scope.launch { val e = Sync.loginWithCode(code); busy = false; if (e == null) { if (!asPage) onDismiss() } else err = e }; Unit }
     val doLogin = { busy = true; err = null; scope.launch { val e = Sync.login(server, user, pass); busy = false; if (e == null) { if (!asPage) onDismiss() } else err = e }; Unit }
     if (asPage) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = NAV_SPACE)) {
+        // the form scrolls by itself (nested vertical scrolls crash), so the page column does not scroll
+        Column(Modifier.fillMaxSize().padding(bottom = NAV_SPACE)) {
             PageHeader(title, if (u.loggedIn) "التغييرات تُرسل تلقائيًا عند الاتصال" else "يعمل التطبيق دون إنترنت حتى تسجّل الدخول")
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp)) { form() }
+            Column(Modifier.weight(1f, fill = false).padding(horizontal = 18.dp, vertical = 16.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp)) { form() }
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val big = Modifier.fillMaxWidth().height(52.dp)
                 if (!u.loggedIn && byCode) Button(onClick = doCode, enabled = !busy && code.length == 6, modifier = big, shape = RoundedCornerShape(14.dp),

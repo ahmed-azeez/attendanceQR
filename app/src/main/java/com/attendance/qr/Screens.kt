@@ -333,9 +333,10 @@ fun SubjectDialog(title: String, initial: SubjectInfo, copyChoices: List<ClassIt
         else onSave(SubjectInfo(name.trim(), teacher.trim(), semester.trim(), department.trim(), stage.trim(), grp.trim(), room.trim(), planned.toIntOrNull() ?: 0), copyFrom?.id)
     }
     if (asPage) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = NAV_SPACE)) {
+        // the form scrolls by itself (nested vertical scrolls crash), so the page column does not scroll
+        Column(Modifier.fillMaxSize().padding(bottom = NAV_SPACE)) {
             PageHeader(title, "القسم والمرحلة مطلوبان · المجموعة فارغة = كل مجموعات المرحلة")
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp)) { form() }
+            Column(Modifier.weight(1f, fill = false).padding(horizontal = 18.dp, vertical = 16.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp)) { form() }
             Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = save, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Teal)) { Text("حفظ المادة", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
