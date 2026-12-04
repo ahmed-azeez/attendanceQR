@@ -145,13 +145,15 @@ fun AppBottomBar(selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -
                 lineTo(w, size.height); lineTo(0f, size.height); close()
             }
             drawIntoCanvas { c ->
-                val paint = Paint().apply { color = Color.White }
-                paint.asFrameworkPaint().setShadowLayer(16.dp.toPx(), 0f, (-2).dp.toPx(), 0x22000000)
+                val paint = Paint().apply { color = TealDark }
+                paint.asFrameworkPaint().setShadowLayer(16.dp.toPx(), 0f, (-2).dp.toPx(), 0x33000000)
                 c.drawPath(bar, paint)
                 val fill = Paint().apply { color = Color.White }
                 fill.asFrameworkPaint().setShadowLayer(10.dp.toPx(), 0f, 3.dp.toPx(), SelectedRing.copy(alpha = 0.45f).toArgb())
                 c.drawCircle(Offset(cx, cy), r, fill)
             }
+            drawPath(bar, Brush.verticalGradient(listOf(Teal, TealDark), startY = top, endY = size.height))   // same colours as the page header
+            drawCircle(Color.White, r, Offset(cx, cy))
             drawCircle(SelectedRing, r - 1.6.dp.toPx(), Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(3.2.dp.toPx()))
         }
         // icon inside the round button: the nearest tab's icon, cross-faded halfway between tabs
@@ -174,13 +176,13 @@ fun AppBottomBar(selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(barH + inset).padding(horizontal = NAV_SIDE).padding(bottom = inset)) {
             TABS.forEachIndexed { i, tab ->
                 val sel = i == selected
-                val labelColor by animateColorAsState(if (sel) Teal else NavGray, tween(220), label = "lbl")
+                val labelColor by animateColorAsState(if (sel) Color.White else Color.White.copy(alpha = 0.7f), tween(220), label = "lbl")
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
                         .clickable(remember { MutableInteractionSource() }, indication = null) { if (!sel) onSelect(i) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom
                 ) {
-                    Icon(tab.outline, tab.label, tint = NavGray, modifier = Modifier.size(24.dp).graphicsLayer {
+                    Icon(tab.outline, tab.label, tint = Color.White.copy(alpha = 0.78f), modifier = Modifier.size(24.dp).graphicsLayer {
                         val d = abs(pos.value - i)
                         alpha = ((d - 0.15f) / 0.5f).coerceIn(0f, 1f)
                         translationY = (1f - alpha) * 10.dp.toPx()
@@ -218,7 +220,7 @@ fun MainShell(onOpen: (String) -> Unit, onCodeScreen: () -> Unit) {
                 ) { info, copyFrom -> page = TAB_SUBJECTS; formKey++; onOpen(Store.addClass(info, copyFrom)) }
             }
             TAB_SYNC -> SyncDialog(asPage = true) { page = TAB_SUBJECTS }
-            else -> HomeScreen(onOpen, onSync = { page = TAB_SYNC })
+            else -> HomeScreen(onOpen, onSync = { page = TAB_SYNC }, onAdd = { page = TAB_ADD })
         }
         AppBottomBar(page, Modifier.align(Alignment.BottomCenter)) { page = it }
     }

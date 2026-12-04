@@ -48,7 +48,7 @@ import java.io.File
 
 // ---------------------------------------------------------------- Home
 @Composable
-fun HomeScreen(onOpen: (String) -> Unit, onSync: () -> Unit = {}) {
+fun HomeScreen(onOpen: (String) -> Unit, onSync: () -> Unit = {}, onAdd: () -> Unit = {}) {
     var query by remember { mutableStateOf("") }
     // filters (القسم / المرحلة / المجموعة / الفصل الدراسي) — kept while the app is open
     var fDept by rememberSaveable { mutableStateOf("") }
@@ -103,8 +103,15 @@ fun HomeScreen(onOpen: (String) -> Unit, onSync: () -> Unit = {}) {
             }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 22.dp)) {
-                    Text("المواد الدراسية", color = Color(0xFF102A43), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("اختر مادة لعرض الطلاب وتسجيل الحضور", color = MutedText, fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp, bottom = 14.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("المواد الدراسية", color = Color(0xFF102A43), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("اختر مادة لعرض الطلاب وتسجيل الحضور", color = MutedText, fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp))
+                        }
+                        Button(onClick = onAdd, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Teal)) { Text("＋ مادة جديدة", fontWeight = FontWeight.Bold) }
+                    }
+                    Spacer(Modifier.height(14.dp))
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
@@ -138,7 +145,7 @@ fun HomeScreen(onOpen: (String) -> Unit, onSync: () -> Unit = {}) {
                         Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 36.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Box(Modifier.size(76.dp).clip(CircleShape).background(Color(0xFFE0F2F1)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(76.dp).clip(CircleShape).background(Color(0xFFE0F2F1)).clickable(onClick = onAdd), contentAlignment = Alignment.Center) {
                             Text("＋", color = Teal, fontSize = 36.sp, fontWeight = FontWeight.Light)
                         }
                         Spacer(Modifier.height(14.dp))
