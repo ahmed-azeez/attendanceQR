@@ -20,7 +20,7 @@ import java.util.zip.ZipOutputStream
 
 /** Files the app produces (QR cards, reports, backups). Everything is written to cache/shared and shared via the system sheet. */
 object Exports {
-    private val INDIGO = Color.rgb(67, 56, 202)
+    private val INDIGO = Color.rgb(71, 122, 109)
     private val GREEN = Color.rgb(22, 163, 74)
     private val RED = Color.rgb(220, 38, 38)
     private val AMBER = Color.rgb(217, 119, 6)
@@ -330,6 +330,67 @@ object Exports {
             listOf(XCell("${i + 1}", 8, true), XCell(s.name, 0), XCell(s.no.ifBlank { s.id }), XCell(s.grp.ifBlank { "—" }), XCell(STATUS_LABELS[st] ?: st, statusStyle(st)), XCell("", 0)) }
         return xlsx(ctx, "${safe(sub.name)}_${safe(l.title)}.xlsx", l.title, "${sub.name} — ${l.title} — ${l.date}",
             listOf("ت", "الاسم", "الرقم", "المجموعة", "الحالة", "ملاحظات"), listOf(5, 32, 14, 10, 13, 24), rows)
+    }
+
+    // ------------------------------------------------------------------ scanned (attending) students of one lecture
+    private fun attendees(l: Lecture) = Store.membersOf(l).filter { Store.statusOf(l, it.id).let { s -> s == "present" || s == "late" } }
+
+    /** PDF list of the students recorded present / late in a lecture. */
+    fun attendeesPdf(ctx: Context, sub: Subject, l: Lecture): File {
+        val list = attendees(l)
+        val rows = list.mapIndexed { i, s -> val st = Store.statusOf(l, s.id)
+            listOf(PCell("${i + 1}"), PCell(s.name, alignStart = true), PCell(s.no.ifBlank { s.id }), PCell(s.grp.ifBlank { "—" }), PCell(STATUS_LABELS[st] ?: st, statusColor(st), true), PCell("")) }
+        return pdfTable(ctx, "الحاضرون_${safe(sub.name)}_${safe(l.title)}.pdf", "الطلبة الحاضرون — ${sub.name}",
+            listOf(subjectLine(sub), "${l.title} · ${dayName(l.date)} ${l.date} · ${l.time}", "عدد الحاضرين ${list.size} من ${l.members.size}"),
+            listOf("ت", "الاسم", "الرقم", "المجموعة", "الحالة", "التوقيع"), listOf(0.6f, 4.2f, 1.6f, 1.1f, 1.2f, 1.6f), rows)
+    }
+
+    /** Word (.docx) list of the students recorded present / late, right-to-left, ready to edit and print. */
+    fun attendeesDocx(ctx: Context, sub: Subject, l: Lecture): File {
+        val list = attendees(l)
+        val inst = Store.settings.institution
+        fun run(t: String, bold: Boolean = false, size: Int = 24, color: String? = null) =
+            "<w:r><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\" w:cs=\"Arial\"/>" + (if (bold) "<w:b/><w:bCs/>" else "") +
+            (if (color != null) "<w:color w:val=\"$color\"/>" else "") + "<w:sz w:val=\"$size\"/><w:szCs w:val=\"$size\"/><w:rtl/></w:rPr><w:t xml:space=\"preserve\">${esc(t)}</w:t></w:r>"
+        fun para(content: String, align: String = "right", after: Int = 80) =
+            "<w:p><w:pPr><w:bidi/><w:spacing w:after=\"$after\"/><w:jc w:val=\"$align\"/></w:pPr>$content</w:p>"
+        fun cell(t: String, w: Int, head: Boolean = false, color: String? = null, center: Boolean = true) =
+            "<w:tc><w:tcPr><w:tcW w:w=\"$w\" w:type=\"dxa\"/>" + (if (head) "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"477A6D\"/>" else "") +
+            "<w:vAlign w:val=\"center\"/></w:tcPr>" + para(run(t, head, 22, if (head) "FFFFFF" else color), if (center) "center" else "right", 0) + "</w:tc>"
+        val widths = listOf(700, 4300, 1700, 1100, 1100, 1700)
+        val heads = listOf("ت", "الاسم", "الرقم", "المجموعة", "الحالة", "التوقيع")
+        val sb = StringBuilder()
+        sb.append("<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w=\"${widths.sum()}\" w:type=\"dxa\"/><w:jc w:val=\"center\"/><w:tblBorders>")
+        listOf("top", "left", "bottom", "right", "insideH", "insideV").forEach { sb.append("<w:$it w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"BFC5CC\"/>") }
+        sb.append("</w:tblBorders><w:tblCellMar><w:top w:w=\"60\" w:type=\"dxa\"/><w:bottom w:w=\"60\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid>")
+        widths.forEach { sb.append("<w:gridCol w:w=\"$it\"/>") }
+        sb.append("</w:tblGrid><w:tr><w:trPr><w:tblHeader/></w:trPr>")
+        heads.forEachIndexed { i, h -> sb.append(cell(h, widths[i], head = true)) }
+        sb.append("</w:tr>")
+        list.forEachIndexed { i, s ->
+            val st = Store.statusOf(l, s.id)
+            sb.append("<w:tr>")
+            sb.append(cell("${i + 1}", widths[0])); sb.append(cell(s.name, widths[1], center = false)); sb.append(cell(s.no.ifBlank { s.id }, widths[2]))
+            sb.append(cell(s.grp.ifBlank { "—" }, widths[3])); sb.append(cell(STATUS_LABELS[st] ?: st, widths[4], color = if (st == "late") "D97706" else "2F9E6B")); sb.append(cell("", widths[5]))
+            sb.append("</w:tr>")
+        }
+        sb.append("</w:tbl>")
+        val body = (if (inst.isNotBlank()) para(run(inst, true, 26, "477A6D"), "center") else "") +
+            para(run("الطلبة الحاضرون — ${sub.name}", true, 32), "center") +
+            para(run(subjectLine(sub), size = 22, color = "555555"), "center") +
+            para(run("${l.title} · ${dayName(l.date)} ${l.date} · ${l.time} · عدد الحاضرين ${list.size} من ${l.members.size}", size = 22, color = "555555"), "center", 200) +
+            sb + para(run(""), after = 300) +
+            para(run("توقيع التدريسي: " + Store.settings.teacher.ifBlank { "........................" }, size = 22))
+        val doc = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>" +
+            body + "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1000\" w:right=\"900\" w:bottom=\"1000\" w:left=\"900\" w:header=\"500\" w:footer=\"500\" w:gutter=\"0\"/><w:bidi/></w:sectPr></w:body></w:document>"
+        val f = out(ctx, "الحاضرون_${safe(sub.name)}_${safe(l.title)}.docx")
+        ZipOutputStream(f.outputStream()).use { z ->
+            fun put(n: String, t: String) { z.putNextEntry(ZipEntry(n)); z.write(t.toByteArray(Charsets.UTF_8)); z.closeEntry() }
+            put("[Content_Types].xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/></Types>")
+            put("_rels/.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/></Relationships>")
+            put("word/document.xml", doc)
+        }
+        return f
     }
 
     /** Students who reached a warning level, across all subjects. */

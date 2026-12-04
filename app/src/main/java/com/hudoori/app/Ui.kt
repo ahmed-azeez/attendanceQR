@@ -23,6 +23,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -36,22 +38,38 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-// ------------------------------------------------------------------ palette
-val Indigo = Color(0xFF4338CA)
-val IndigoDark = Color(0xFF312E81)
-val Violet = Color(0xFF7C3AED)
-val Cyan = Color(0xFF06B6D4)
-val Bg = Color(0xFFF4F6FB)
-val Ink = Color(0xFF0F172A)
-val Muted = Color(0xFF64748B)
-val Line = Color(0xFFE2E8F0)
-val SoftIndigo = Color(0xFFEEF2FF)
-val PresentC = Color(0xFF16A34A)
-val LateC = Color(0xFFD97706)
-val AbsentC = Color(0xFFDC2626)
-val ExcusedC = Color(0xFF2563EB)
-val LeaveC = Color(0xFF7C3AED)
-val HeaderBrush = Brush.linearGradient(listOf(Color(0xFF312E81), Color(0xFF4338CA), Color(0xFF6D28D9)))
+// ------------------------------------------------------------------ palette (teal + amber, light grey page, white cards)
+val Indigo = Color(0xFF477A6D)          // primary teal
+val IndigoDark = Color(0xFF365F54)
+val Violet = Color(0xFFDB9A12)          // amber for text on white
+val Amber = Color(0xFFF5B82E)           // amber fill (selected, main buttons)
+val Cyan = Amber
+val Bg = Color(0xFFF2F3F5)
+val Ink = Color(0xFF2B2D31)
+val Muted = Color(0xFF8A8F98)
+val Line = Color(0xFFE6E8EB)
+val SoftIndigo = Color(0xFFEDF3F1)
+val PresentC = Color(0xFF2F9E6B)
+val LateC = Color(0xFFE09A12)
+val AbsentC = Color(0xFFE0524A)
+val ExcusedC = Color(0xFF3B82C4)
+val LeaveC = Color(0xFF8A63D2)
+val HeaderBrush = Brush.linearGradient(listOf(Indigo, Indigo))
+
+val Tajawal = FontFamily(
+    Font(R.font.tajawal_regular, FontWeight.Normal), Font(R.font.tajawal_medium, FontWeight.Medium),
+    Font(R.font.tajawal_bold, FontWeight.SemiBold), Font(R.font.tajawal_bold, FontWeight.Bold), Font(R.font.tajawal_extrabold, FontWeight.ExtraBold)
+)
+fun appTypography(): Typography {
+    val t = Typography(); val f = Tajawal
+    return Typography(
+        t.displayLarge.copy(fontFamily = f), t.displayMedium.copy(fontFamily = f), t.displaySmall.copy(fontFamily = f),
+        t.headlineLarge.copy(fontFamily = f), t.headlineMedium.copy(fontFamily = f), t.headlineSmall.copy(fontFamily = f),
+        t.titleLarge.copy(fontFamily = f), t.titleMedium.copy(fontFamily = f), t.titleSmall.copy(fontFamily = f),
+        t.bodyLarge.copy(fontFamily = f), t.bodyMedium.copy(fontFamily = f), t.bodySmall.copy(fontFamily = f),
+        t.labelLarge.copy(fontFamily = f), t.labelMedium.copy(fontFamily = f), t.labelSmall.copy(fontFamily = f)
+    )
+}
 
 fun statusColor(s: String): Color = when (s) { "present" -> PresentC; "late" -> LateC; "excused" -> ExcusedC; "leave" -> LeaveC; else -> AbsentC }
 fun levelColor(lv: Int): Color = when (lv) { 0 -> PresentC; 1 -> LateC; 2 -> Color(0xFFEA580C); else -> AbsentC }
@@ -69,33 +87,37 @@ fun CoroutineScope.exportFile(ctx: android.content.Context, mime: String, onBusy
 }
 
 // ------------------------------------------------------------------ building blocks
-/** Gradient page header with a big title; [trailing] sits on the left (RTL). */
+/**
+ * Teal page header: back arrow · centred title · actions, then optional content, and a light sheet with rounded
+ * top corners that the page continues on.
+ */
 @Composable
 fun GradientHeader(title: String, subtitle: String = "", top: String = "حضوري", onBack: (() -> Unit)? = null, trailing: @Composable RowScope.() -> Unit = {}, bottom: @Composable ColumnScope.() -> Unit = {}) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).background(HeaderBrush)
-            .statusBarsPadding().padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 22.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) {
-                IconButton(onClick = onBack, Modifier.size(38.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f))) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Color.White)
+    Column(Modifier.fillMaxWidth().background(Indigo)) {
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp).padding(top = 8.dp, bottom = 22.dp)) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
+                    if (onBack != null) IconButton(onClick = onBack, Modifier.size(40.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Color.White) }
                 }
-                Spacer(Modifier.width(10.dp))
+                Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, content = trailing)
+                Text(top, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.Center).padding(horizontal = 96.dp))
             }
-            Text(top, color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            trailing()
+            Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            if (subtitle.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(subtitle, color = Color.White.copy(alpha = 0.82f), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+            bottom()
         }
-        Spacer(Modifier.height(8.dp))
-        Text(title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (subtitle.isNotBlank()) { Spacer(Modifier.height(4.dp)); Text(subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp) }
-        bottom()
+        Box(Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(Bg))
     }
 }
 
 @Composable
 fun HeaderButton(text: String, onClick: () -> Unit) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.18f)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp)) {
+    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.16f)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp)) {
         Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -103,20 +125,24 @@ fun HeaderButton(text: String, onClick: () -> Unit) {
 @Composable
 fun SoftCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, pad: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(22.dp), ambientColor = Indigo.copy(alpha = 0.10f), spotColor = Indigo.copy(alpha = 0.10f))
-            .clip(RoundedCornerShape(22.dp)).background(Color.White)
+        modifier.fillMaxWidth().shadow(3.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.08f))
+            .clip(RoundedCornerShape(16.dp)).background(Color.White)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(pad),
         content = content
     )
 }
 
+/** Solid coloured tile (teal / amber) with white text, like the reference design. */
 @Composable
 fun StatTile(value: String, label: String, color: Color, emoji: String, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).padding(14.dp)) {
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(color.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 16.sp) }
-        Spacer(Modifier.height(10.dp))
-        Text(value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-        Text(label, fontSize = 12.sp, color = Muted, maxLines = 1)
+    Column(modifier.shadow(6.dp, RoundedCornerShape(14.dp), ambientColor = color.copy(alpha = 0.35f), spotColor = color.copy(alpha = 0.35f))
+        .clip(RoundedCornerShape(14.dp)).background(color).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, fontSize = 12.sp, color = Color.White.copy(alpha = 0.9f), maxLines = 1, modifier = Modifier.weight(1f))
+            Text(emoji, fontSize = 14.sp)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
     }
 }
 
@@ -147,14 +173,14 @@ fun EmptyState(emoji: String, title: String, text: String, action: String? = nul
 }
 
 @Composable
-fun PrimaryButton(text: String, modifier: Modifier = Modifier, color: Color = Indigo, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = modifier.heightIn(min = 48.dp), enabled = enabled, shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = color)) { Text(text, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+fun PrimaryButton(text: String, modifier: Modifier = Modifier, color: Color = Amber, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = modifier.heightIn(min = 48.dp), enabled = enabled, shape = RoundedCornerShape(10.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White)) { Text(text, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
 }
 
 @Composable
 fun SecondaryButton(text: String, modifier: Modifier = Modifier, color: Color = Indigo, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 46.dp), shape = RoundedCornerShape(16.dp),
+    OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 46.dp), shape = RoundedCornerShape(10.dp),
         border = androidx.compose.foundation.BorderStroke(1.4.dp, color.copy(alpha = 0.5f))) { Text(text, color = color, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
 }
 
@@ -165,8 +191,8 @@ fun ChipRow(options: List<Pair<String, String>>, selected: String, modifier: Mod
         options.forEach { (v, l) ->
             val on = v == selected
             Text(l, color = if (on) Color.White else Ink, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Indigo else Color.White)
-                    .border(1.dp, if (on) Indigo else Line, RoundedCornerShape(50)).clickable { onSelect(v) }.padding(horizontal = 14.dp, vertical = 8.dp))
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Amber else Color.White)
+                    .border(1.dp, if (on) Amber else Line, RoundedCornerShape(50)).clickable { onSelect(v) }.padding(horizontal = 14.dp, vertical = 8.dp))
         }
     }
 }

@@ -1,5 +1,8 @@
 package com.hudoori.app
 
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import androidx.compose.animation.core.FastOutLinearInEasing
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,9 +57,9 @@ import kotlin.math.roundToInt
 
 /** Space every page leaves at the bottom so its last item is not hidden by the bar. */
 val NAV_SPACE = 118.dp
-private val NavGreen = Color(0xFF4F46E5)
+private val NavGreen = Color(0xFFF5B82E)
 private val NavGray = Color(0xFF9AA0A6)
-private val NavInk = Color(0xFF111827)
+private val NavInk = Color(0xFF477A6D)
 
 // ---------------------------------------------------------------- thin outline icons (24×24 line art)
 private fun lineIcon(name: String, vararg d: String, width: Float = 1.6f): ImageVector {
@@ -95,8 +98,8 @@ private fun navGeometry(w: Float, d: androidx.compose.ui.unit.Density, p: Float,
     val side = NAV_SIDE.toPx(); val tabW = (w - 2 * side) / 5f
     val cx = if (rtl) w - side - (p + 0.5f) * tabW else side + (p + 0.5f) * tabW
     val top = NAV_TOP.toPx()
-    val depth = lerp(9.dp.toPx(), 36.dp.toPx(), rc)
-    val nw = lerp(22.dp.toPx(), 34.dp.toPx(), rc)
+    val depth = lerp(12.dp.toPx(), 36.dp.toPx(), rc)
+    val nw = lerp(30.dp.toPx(), 34.dp.toPx(), rc)
     val radius = 26.dp.toPx() * lerp(0.42f, 1f, r)
     // sunk: centre on the notch floor (the bar hides the lower half → half-dome); floating: resting 7 dp above the floor
     val cy = lerp(top + depth, top + depth - 7.dp.toPx() - 26.dp.toPx(), r)
@@ -114,12 +117,18 @@ private val EaseInOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 fun AppBottomBar(selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val pos = remember { Animatable(selected.toFloat()) }
     val rise = remember { Animatable(1f) }
+    // Liquid switch (≈ 0.45 s): the bubble drops into the bar while the notch starts travelling as a wave,
+    // then pops out of the notch at the new tab with a short spring. Re-taps mid-flight continue from where it is.
     LaunchedEffect(selected) {
-        if (pos.value != selected.toFloat()) {
-            rise.animateTo(0f, tween(220, easing = EaseInOut))                                   // 1) sink
-            pos.animateTo(selected.toFloat(), tween((220 + 40 * abs(selected - pos.value)).roundToInt().coerceAtMost(380), easing = EaseInOut)) // 2) slide
+        val target = selected.toFloat()
+        if (pos.value != target) {
+            val dist = abs(target - pos.value)
+            coroutineScope {
+                launch { rise.animateTo(0f, tween(110, easing = FastOutLinearInEasing)) }
+                launch { delay(50); pos.animateTo(target, tween((170 + 35 * dist).roundToInt().coerceAtMost(300), easing = EaseInOut)) }
+            }
         }
-        rise.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow))   // 3) rise (soft spring)
+        rise.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 900f))
     }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
@@ -179,7 +188,7 @@ fun AppBottomBar(selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -
                 val labelColor by animateColorAsState(if (sel) NavInk else NavGray, tween(160), label = "lbl")
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
-                        .clickable(remember { MutableInteractionSource() }, indication = null) { if (!sel || i == TAB_SCAN) onSelect(i) },
+                        .clickable(remember { MutableInteractionSource() }, indication = null) { if (!sel) onSelect(i) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
                 ) {
                     Icon(tab.outline, tab.label, tint = NavGray, modifier = Modifier.size(24.dp).graphicsLayer {

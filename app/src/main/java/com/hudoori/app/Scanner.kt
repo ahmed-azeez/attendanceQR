@@ -63,7 +63,12 @@ import java.util.concurrent.Executors
  * message with his section. [late] = scans are recorded as «متأخر».
  */
 @Composable
-fun ScannerPanel(lectureId: String, late: Boolean, modifier: Modifier = Modifier) {
+fun ScannerPanel(lectureId: String, late: Boolean, modifier: Modifier = Modifier) = ScannerPanel({ lectureId }, late, modifier)
+
+/** [resolveLecture] is called on each scan; it may create the lecture on the first scan. */
+@Composable
+fun ScannerPanel(resolveLecture: () -> String, late: Boolean, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 290.dp) {
+    val resolve by rememberUpdatedState(resolveLecture)
     val ctx = LocalContext.current
     var granted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -90,7 +95,7 @@ fun ScannerPanel(lectureId: String, late: Boolean, modifier: Modifier = Modifier
         val now = SystemClock.elapsedRealtime()
         if (!(raw == lastRaw && now - lastTime < 2500)) {
             lastRaw = raw; lastTime = now; msgSeq++
-            val r = Store.scan(lectureId, raw, lateNow)
+            val r = Store.scan(resolve(), raw, lateNow)
             val name = r.student?.name ?: ""
             when (r.kind) {
                 ScanKind.OK -> { msg = (if (lateNow) "⏱ متأخر: " else "✓ حاضر: ") + name; msgColor = if (lateNow) LateC else PresentC; flash++; beep(true) }
@@ -103,7 +108,7 @@ fun ScannerPanel(lectureId: String, late: Boolean, modifier: Modifier = Modifier
         }
     })
 
-    Box(modifier.fillMaxWidth().height(290.dp).clip(RoundedCornerShape(26.dp)).background(Color.Black)) {
+    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(20.dp)).background(Color.Black)) {
         if (granted) {
             CameraPreview { handler(it) }
             ScanFrame(Modifier.fillMaxSize().padding(vertical = 14.dp), success = flashOn)
@@ -176,7 +181,7 @@ fun ScanFrame(modifier: Modifier = Modifier, success: Boolean = false) {
     val sweep = rememberInfiniteTransition(label = "scan")
     val p by sweep.animateFloat(0f, 1f, infiniteRepeatable(tween(1700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "line")
     val cornerColor by animateColorAsState(if (success) Color(0xFF4ADE80) else Color.White.copy(alpha = 0.95f), tween(250), label = "corner")
-    val lineColor = Color(0xFF22D3EE)
+    val lineColor = Color(0xFFF5B82E)
     Canvas(modifier) {
         val fh = size.height * 0.86f
         val fw = minOf(size.width * 0.70f, fh * 1.30f)

@@ -39,7 +39,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         Store.init(applicationContext)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Indigo, secondary = Cyan, background = Bg, surface = Color.White, onSurface = Ink)) {
+            MaterialTheme(colorScheme = lightColorScheme(primary = Indigo, secondary = Amber, background = Bg, surface = Color.White, onSurface = Ink,
+                surfaceContainerHigh = Color.White, surfaceContainer = Color.White, surfaceContainerLow = Color.White, surfaceContainerHighest = Bg), typography = appTypography()) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { Root() }
             }
         }
@@ -56,7 +57,6 @@ data class SectionRoute(val sec: Section) : Route
 fun Root() {
     var tab by rememberSaveable { mutableStateOf(TAB_HOME) }
     val stack = remember { mutableStateListOf<Route>() }
-    var scanPick by remember { mutableStateOf(false) }
     val push: (Route) -> Unit = { stack.add(it) }
     val pop: () -> Unit = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
     BackHandler(stack.isNotEmpty()) { pop() }
@@ -72,49 +72,16 @@ fun Root() {
                         TAB_SUBJECTS -> SubjectsPage(onOpen = { push(SubjectRoute(it)) })
                         TAB_STUDENTS -> StudentsPage(onSection = { push(SectionRoute(it)) })
                         TAB_MORE -> MorePage()
+                        TAB_SCAN -> ScanPage(onLecture = { push(LectureRoute(it, false)) }, goSubjects = { tab = TAB_SUBJECTS })
                         else -> HomePage(
                             onSubject = { push(SubjectRoute(it)) }, onLecture = { push(LectureRoute(it, false)) },
-                            onScan = { scanPick = true }, goTab = { tab = it })
+                            onScan = { tab = TAB_SCAN }, goTab = { tab = it })
                     }
                 }
             }
         }
-        if (stack.isEmpty()) AppBottomBar(if (scanPick) TAB_SCAN else tab, Modifier.align(Alignment.BottomCenter)) { i ->
-            if (i == TAB_SCAN) scanPick = true else { tab = i; scanPick = false }
-        }
+        if (stack.isEmpty()) AppBottomBar(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
     }
-    if (scanPick) ScanPickDialog(onDismiss = { scanPick = false }, onSubjects = { scanPick = false; tab = TAB_SUBJECTS }) { lectureId ->
-        scanPick = false; push(LectureRoute(lectureId, true))
-    }
-}
-
-/** «مسح» tab: choose the subject; today's open lecture is reused, otherwise a new lecture starts. */
-@Composable
-fun ScanPickDialog(onDismiss: () -> Unit, onSubjects: () -> Unit, onPicked: (String) -> Unit) {
-    val subs = Store.subjects.sortedWith { a, b -> arCompare(a.name, b.name) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("مسح الحضور", fontWeight = FontWeight.ExtraBold) },
-        text = {
-            if (subs.isEmpty()) Text("أضف مادة أولًا من صفحة «المواد».", color = Muted)
-            else LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(subs, key = { it.id }) { s ->
-                    val open = Store.lecturesOf(s.id).lastOrNull { it.date == today() && !it.locked }
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SoftIndigo).clickable {
-                        onPicked(open?.id ?: Store.newLecture(s.id))
-                    }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(s.name, fontWeight = FontWeight.Bold, color = Ink)
-                            Text(s.place(), fontSize = 12.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Pill(if (open != null) "متابعة ${open.title}" else "محاضرة جديدة", if (open != null) LateC else Indigo)
-                    }
-                }
-            }
-        },
-        confirmButton = { if (subs.isEmpty()) TextButton(onClick = onSubjects) { Text("المواد") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
-    )
 }
 
 // ------------------------------------------------------------------ home
@@ -136,24 +103,24 @@ fun HomePage(onSubject: (String) -> Unit, onLecture: (String) -> Unit, onScan: (
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onScan).padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Cyan, Color(0xFF22D3EE)))), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(48.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Amber, Color(0xFFF7C855)))), contentAlignment = Alignment.Center) {
                     Text("⌖", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text("ابدأ مسح الحضور", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                    Text("اختر المادة ووجّه الكاميرا نحو بطاقات الطلاب", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                    Text("اختر المادة ووجّه الكاميرا مباشرة", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
                 }
                 Text("‹", color = Color.White, fontSize = 26.sp)
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatTile("$nStudents", "طالب", Indigo, "🎓", Modifier.weight(1f).clickable { goTab(TAB_STUDENTS) })
-            StatTile("${Store.subjects.size}", "مادة", Violet, "📘", Modifier.weight(1f).clickable { goTab(TAB_SUBJECTS) })
+            StatTile("${Store.subjects.size}", "مادة", Amber, "📘", Modifier.weight(1f).clickable { goTab(TAB_SUBJECTS) })
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatTile("${todays.size}", "محاضرات اليوم", Cyan, "🗓", Modifier.weight(1f))
-            StatTile(pct, "نسبة الحضور العامة", PresentC, "✅", Modifier.weight(1f))
+            StatTile("${todays.size}", "محاضرات اليوم", Amber, "🗓", Modifier.weight(1f))
+            StatTile(pct, "نسبة الحضور العامة", Indigo, "✅", Modifier.weight(1f))
         }
         if (nStudents == 0 || Store.subjects.isEmpty()) {
             SectionTitle("ابدأ بثلاث خطوات")

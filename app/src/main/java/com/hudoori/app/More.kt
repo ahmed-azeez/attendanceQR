@@ -22,7 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-const val APP_VERSION = "1.0"
+const val APP_VERSION = "1.1"
 
 @Composable
 fun MorePage() {

@@ -30,6 +30,7 @@ fun LectureScreen(id: String, startScan: Boolean, onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
+    var exportOpen by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -46,7 +47,7 @@ fun LectureScreen(id: String, startScan: Boolean, onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
             item {
                 GradientHeader(l.title + if (l.locked) " 🔒" else "", "${s.name} · ${dayName(l.date)} ${l.date} · ${l.time}", top = s.place(), onBack = onBack,
-                    trailing = { HeaderButton("خيارات") { menu = true } }) {
+                    trailing = { HeaderButton("تصدير") { exportOpen = true }; Spacer(Modifier.width(6.dp)); HeaderButton("خيارات") { menu = true } }) {
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("$att", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
@@ -54,7 +55,7 @@ fun LectureScreen(id: String, startScan: Boolean, onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(progress = { if (total == 0) 0f else att / total.toFloat() }, Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
-                        color = Color(0xFF4ADE80), trackColor = Color.White.copy(alpha = 0.22f))
+                        color = Amber, trackColor = Color.White.copy(alpha = 0.22f))
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("present", "late", "absent", "excused", "leave").forEach { k ->
@@ -98,10 +99,18 @@ fun LectureScreen(id: String, startScan: Boolean, onBack: () -> Unit) {
     if (menu) ActionsDialog(l.title, listOf<Pair<String, () -> Unit>>(
         "✏️ تعديل العنوان والتاريخ" to { rename = true },
         (if (l.locked) "🔓 فتح المحاضرة للتعديل" else "🔒 قفل المحاضرة (منع التعديل)") to { Store.setLocked(id, !l.locked); if (!l.locked) scanning = false },
-        "📄 تقرير المحاضرة (PDF)" to { scope.exportFile(ctx, Exports.PDF, { busy = it }) { Exports.lecturePdf(ctx, s, l) } },
+        "📄 الحاضرون فقط (PDF)" to { scope.exportFile(ctx, Exports.PDF, { busy = it }) { Exports.attendeesPdf(ctx, s, l) } },
+        "📝 الحاضرون فقط (Word)" to { scope.exportFile(ctx, Exports.DOCX, { busy = it }) { Exports.attendeesDocx(ctx, s, l) } },
+        "📄 تقرير المحاضرة كاملًا (PDF)" to { scope.exportFile(ctx, Exports.PDF, { busy = it }) { Exports.lecturePdf(ctx, s, l) } },
         "📊 كشف المحاضرة (Excel)" to { scope.exportFile(ctx, Exports.XLSX, { busy = it }) { Exports.lectureXlsx(ctx, s, l) } },
         "🗑 حذف المحاضرة" to { confirmDelete = true }
     )) { menu = false }
+    if (exportOpen) ActionsDialog("تصدير الطلبة الممسوحين ($att)", listOf<Pair<String, () -> Unit>>(
+        "📄 PDF — قائمة الحاضرين" to { scope.exportFile(ctx, Exports.PDF, { busy = it }) { Exports.attendeesPdf(ctx, s, l) } },
+        "📝 Word — قائمة الحاضرين" to { scope.exportFile(ctx, Exports.DOCX, { busy = it }) { Exports.attendeesDocx(ctx, s, l) } },
+        "📄 PDF — كل الطلاب مع حالاتهم" to { scope.exportFile(ctx, Exports.PDF, { busy = it }) { Exports.lecturePdf(ctx, s, l) } },
+        "📊 Excel — كل الطلاب مع حالاتهم" to { scope.exportFile(ctx, Exports.XLSX, { busy = it }) { Exports.lectureXlsx(ctx, s, l) } }
+    )) { exportOpen = false }
     if (rename) RenameLectureDialog(l, onDismiss = { rename = false })
     if (confirmDelete) ConfirmDialog("حذف المحاضرة؟", "سيُحذف حضور «${l.title}» نهائيًا.", "حذف", onDismiss = { confirmDelete = false }) { Store.deleteLecture(id); onBack() }
 }
