@@ -1,0 +1,30 @@
+[
+    {
+        "merged": "com.hudoori.app-release-54:/font_tajawal_extrabold.ttf.flat",
+        "source": "com.hudoori.app-main-55:/font/tajawal_extrabold.ttf"
+    },
+    {
+        "merged": "com.hudoori.app-release-54:/font_tajawal_bold.ttf.flat",
+        "source": "com.hudoori.app-main-55:/font/tajawal_bold.ttf"
+    },
+    {
+        "merged": "com.hudoori.app-release-54:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "com.hudoori.app-main-55:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "com.hudoori.app-release-54:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "com.hudoori.app-main-55:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "com.hudoori.app-release-54:/font_tajawal_medium.ttf.flat",
+        "source": "com.hudoori.app-main-55:/font/tajawal_medium.ttf"
+    },
+    {
+        "merged": "com.hudoori.app-release-54:/font_tajawal_regular.ttf.flat",
+        "source": "com.hudoori.app-main-55:/font/tajawal_regular.ttf"
+    },
+    {
+        "merged": "com.hudoori.app-release-54:/xml_file_paths.xml.flat",
+        "source": "com.hudoori.app-main-55:/xml/file_paths.xml"
+    }
+]
