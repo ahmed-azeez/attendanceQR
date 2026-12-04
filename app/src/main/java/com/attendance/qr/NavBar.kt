@@ -86,109 +86,108 @@ const val TAB_SYNC = 3
 const val TAB_SETTINGS = 4
 
 private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
-private val NAV_TOP = 30.dp
-private val NAV_SIDE = 14.dp
+private val NAV_TOP = 24.dp          // space above the bar line for the part of the circle that sticks out
+private val NAV_SIDE = 12.dp
+private val CIRCLE_R = 25.dp         // selected round button
+private val GAP = 6.dp               // ring of background between the button and the bar
+private val SINK = 8.dp              // button centre sits this far below the bar line
+private val SelectedRing = NavGreen
 
-private class NavGeo(val cx: Float, val cy: Float, val radius: Float, val depth: Float, val nw: Float)
-/** Notch centre / depth and bubble position for tab position [p] and rise [rise] (0 = sunk, 1 = floating). */
-private fun navGeometry(w: Float, d: androidx.compose.ui.unit.Density, p: Float, rise: Float, rtl: Boolean): NavGeo = with(d) {
-    val r = rise.coerceIn(0f, 1.2f); val rc = r.coerceAtMost(1f)
-    val side = NAV_SIDE.toPx(); val tabW = (w - 2 * side) / 5f
-    val cx = if (rtl) w - side - (p + 0.5f) * tabW else side + (p + 0.5f) * tabW
-    val top = NAV_TOP.toPx()
-    val depth = lerp(9.dp.toPx(), 36.dp.toPx(), rc)
-    val nw = lerp(22.dp.toPx(), 34.dp.toPx(), rc)
-    val radius = 26.dp.toPx() * lerp(0.42f, 1f, r)
-    // sunk: centre on the notch floor (the bar hides the lower half → half-dome); floating: resting 7 dp above the floor
-    val cy = lerp(top + depth, top + depth - 7.dp.toPx() - 26.dp.toPx(), r)
-    NavGeo(cx, cy, radius, depth, nw)
+private fun tabCenter(w: Float, side: Float, p: Float, rtl: Boolean): Float {
+    val tabW = (w - 2 * side) / 5f
+    return if (rtl) w - side - (p + 0.5f) * tabW else side + (p + 0.5f) * tabW
 }
-private val EaseInOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 
 /**
- * White bottom bar with a floating green bubble sitting in a curved notch.
- * Switching tabs: the bubble sinks into a shallow notch, the notch + half-dome slide to the new tab, then the bubble rises.
- * The bar is one Canvas path; [pos] (tab position, fractional while sliding) and [rise] (0 = sunk, 1 = floating)
- * drive the notch x / depth and the circle together.
+ * White bar with a round notch that wraps the selected round button (the button sinks into the bar, like the
+ * reference). Switching tabs is one continuous spring on the position: the notch and the button glide together,
+ * the button breathes slightly with speed and its icon cross-fades — no separate phases, so no pauses.
  */
 @Composable
 fun AppBottomBar(selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val pos = remember { Animatable(selected.toFloat()) }
-    val rise = remember { Animatable(1f) }
-    LaunchedEffect(selected) {
-        if (pos.value != selected.toFloat()) {
-            rise.animateTo(0f, tween(220, easing = EaseInOut))                                   // 1) sink
-            pos.animateTo(selected.toFloat(), tween((220 + 40 * abs(selected - pos.value)).roundToInt().coerceAtMost(380), easing = EaseInOut)) // 2) slide
-        }
-        rise.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow))   // 3) rise (soft spring)
-    }
+    LaunchedEffect(selected) { pos.animateTo(selected.toFloat(), spring(dampingRatio = 0.78f, stiffness = 320f)) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
     val inset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
-    val barH = 66.dp
+    val barH = 64.dp
     BoxWithConstraints(modifier.fillMaxWidth().height(NAV_TOP + barH + inset)) {
         val wPx = with(density) { maxWidth.toPx() }
-        // ---- shape: circle first, the bar is drawn over it (so a sunk circle shows only a half-dome in the notch)
+        // speed → the button shrinks a little while it travels (0 at rest)
+        fun travel(): Float = (abs(pos.velocity) / 9f).coerceIn(0f, 1f)
         Canvas(Modifier.matchParentSize()) {
-            val g = navGeometry(wPx, this, pos.value, rise.value, rtl)
+            val p = pos.value; val t = travel()
             val top = NAV_TOP.toPx(); val w = size.width; val corner = 22.dp.toPx()
-            drawIntoCanvas { c ->
-                val paint = Paint().apply { color = NavGreen }
-                paint.asFrameworkPaint().setShadowLayer(10.dp.toPx(), 0f, 3.dp.toPx(), NavGreen.copy(alpha = 0.45f).toArgb())
-                c.drawCircle(Offset(g.cx, g.cy), g.radius, paint)
-            }
-            val cx = g.cx; val nw = g.nw; val depth = g.depth; val shoulder = 12.dp.toPx()
-            // near the edges the rounded corner gives way to the notch shoulder (no clash between the two curves)
-            val x0 = cx - nw - shoulder; val x1 = cx + nw + shoulder
+            val cx = tabCenter(w, NAV_SIDE.toPx(), p, rtl)
+            val cy = top + SINK.toPx() - t * 3.dp.toPx()
+            val r = CIRCLE_R.toPx() * (1f - 0.1f * t)
+            val rn = r + GAP.toPx()                          // notch radius (circle + gap)
+            val dy = top - cy                                // negative: centre is below the line
+            val dx = kotlin.math.sqrt((rn * rn - dy * dy).coerceAtLeast(1f))
+            val sh = 12.dp.toPx()                            // shoulder that rounds the notch lip
+            val lipDeg = Math.toDegrees(kotlin.math.asin((dy / rn).toDouble())).toFloat()   // angle of the lip point (≈ -18°)
+            val inDeg = 24f                                  // how far down the arc the shoulder joins
+            val aL = 180f - lipDeg - inDeg                   // left join (below the lip), measured clockwise from +x
+            val aR = lipDeg + inDeg
+            fun ptx(deg: Float) = cx + rn * kotlin.math.cos(Math.toRadians(deg.toDouble())).toFloat()
+            fun pty(deg: Float) = cy + rn * kotlin.math.sin(Math.toRadians(deg.toDouble())).toFloat()
+            val x0 = cx - dx - sh; val x1 = cx + dx + sh
             val cl = x0.coerceIn(0f, corner); val cr = (w - x1).coerceIn(0f, corner)
             val bar = Path().apply {
                 moveTo(0f, top + cl)
                 quadraticBezierTo(0f, top, cl, top)
                 lineTo(maxOf(x0, cl), top)
-                cubicTo(cx - nw + shoulder * 0.15f, top, cx - nw * 0.62f, top + depth, cx, top + depth)
-                cubicTo(cx + nw * 0.62f, top + depth, cx + nw - shoulder * 0.15f, top, x1, top)
+                quadraticBezierTo(cx - dx, top, ptx(aL), pty(aL))
+                arcTo(androidx.compose.ui.geometry.Rect(cx - rn, cy - rn, cx + rn, cy + rn), aL, -(aL - aR), false)
+                quadraticBezierTo(cx + dx, top, minOf(x1, w - cr), top)
                 lineTo(w - cr, top)
                 quadraticBezierTo(w, top, w, top + cr)
                 lineTo(w, size.height); lineTo(0f, size.height); close()
             }
             drawIntoCanvas { c ->
                 val paint = Paint().apply { color = Color.White }
-                paint.asFrameworkPaint().setShadowLayer(14.dp.toPx(), 0f, (-2).dp.toPx(), 0x1F000000)
+                paint.asFrameworkPaint().setShadowLayer(16.dp.toPx(), 0f, (-2).dp.toPx(), 0x22000000)
                 c.drawPath(bar, paint)
+                val fill = Paint().apply { color = Color.White }
+                fill.asFrameworkPaint().setShadowLayer(10.dp.toPx(), 0f, 3.dp.toPx(), SelectedRing.copy(alpha = 0.45f).toArgb())
+                c.drawCircle(Offset(cx, cy), r, fill)
             }
+            drawCircle(SelectedRing, r - 1.6.dp.toPx(), Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(3.2.dp.toPx()))
         }
-        // ---- white icon inside the bubble (physical coordinates, like the canvas)
-        val active = TABS[pos.value.roundToInt().coerceIn(0, TABS.lastIndex)]
+        // icon inside the round button: the nearest tab's icon, cross-faded halfway between tabs
         Box(Modifier.matchParentSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
-            Icon(active.filled, null, tint = Color.White, modifier = Modifier
+            val near = pos.value.roundToInt().coerceIn(0, TABS.lastIndex)
+            Icon(TABS[near].filled, null, tint = Teal, modifier = Modifier
                 .absoluteOffset {
-                    val g = navGeometry(wPx, this, pos.value, rise.value, rtl)
-                    val half = 13.dp.toPx()
-                    IntOffset((g.cx - half).roundToInt(), (g.cy - half).roundToInt())
+                    val half = 12.dp.toPx(); val t = travel()
+                    val cx = tabCenter(wPx, NAV_SIDE.toPx(), pos.value, rtl)
+                    IntOffset((cx - half).roundToInt(), (NAV_TOP.toPx() + SINK.toPx() - t * 3.dp.toPx() - half).roundToInt())
                 }
-                .size(26.dp)
+                .size(24.dp)
                 .graphicsLayer {
-                    val r = rise.value.coerceIn(0f, 1.2f)
-                    alpha = ((r - 0.35f) / 0.65f).coerceIn(0f, 1f)
-                    scaleX = lerp(0.4f, 1f, r); scaleY = scaleX
+                    val f = (1f - abs(pos.value - near) * 2f).coerceIn(0f, 1f)
+                    alpha = f; scaleX = 0.6f + 0.4f * f; scaleY = scaleX
+                    rotationZ = (pos.value - near) * 60f
                 })
         }
-        // ---- tabs (icon + label); the tab under the risen bubble hides its gray icon
+        // gray icons + labels; a tab's gray icon fades out as the button passes over it
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(barH + inset).padding(horizontal = NAV_SIDE).padding(bottom = inset)) {
             TABS.forEachIndexed { i, tab ->
                 val sel = i == selected
-                val labelColor by animateColorAsState(if (sel) NavInk else NavGray, tween(160), label = "lbl")
+                val labelColor by animateColorAsState(if (sel) Teal else NavGray, tween(220), label = "lbl")
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
                         .clickable(remember { MutableInteractionSource() }, indication = null) { if (!sel) onSelect(i) else if (i == TAB_ADD || i == TAB_SYNC) onSelect(i) },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom
                 ) {
                     Icon(tab.outline, tab.label, tint = NavGray, modifier = Modifier.size(24.dp).graphicsLayer {
-                        val near = (1f - abs(pos.value - i) * 2f).coerceIn(0f, 1f)
-                        alpha = 1f - rise.value.coerceIn(0f, 1f) * near
+                        val d = abs(pos.value - i)
+                        alpha = ((d - 0.15f) / 0.5f).coerceIn(0f, 1f)
+                        translationY = (1f - alpha) * 10.dp.toPx()
                     })
                     Spacer(Modifier.height(5.dp))
                     Text(tab.label, color = labelColor, fontSize = 11.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                    Spacer(Modifier.height(9.dp))
                 }
             }
         }
