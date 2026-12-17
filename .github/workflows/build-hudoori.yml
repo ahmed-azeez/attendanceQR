@@ -21,6 +21,7 @@ jobs:
           ./gradlew --no-daemon assembleRelease 2>&1 | tee /tmp/build.log
           VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           mkdir -p out && cp app/build/outputs/apk/release/app-release.apk "out/Hudoori-v${VER}.apk"
+          cp app/build/outputs/apk/release/app-release.apk out/Hudoori.apk   # fixed name: .../raw/hudoori-apk/Hudoori.apk
           echo "VER=${VER}" >> $GITHUB_ENV
       - name: Save build log (read by the developer when the build fails)
         if: always()
@@ -40,6 +41,7 @@ jobs:
           tag_name: hudoori-v${{ env.VER }}-build${{ github.run_number }}
           name: حضوري ${{ env.VER }} (build ${{ github.run_number }})
           files: out/*.apk
+          make_latest: false   # "latest release" of the repo stays the AttendanceQR app
           body: "تطبيق حضوري — نزّل الملف Hudoori-v${{ env.VER }}.apk وثبّته على هاتف Android (اسمح بتثبيت التطبيقات من مصادر غير معروفة مرة واحدة)."
       - name: Keep the latest APK on branch hudoori-apk
         if: success()
