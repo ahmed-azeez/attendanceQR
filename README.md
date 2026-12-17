@@ -1,4 +1,27 @@
-# حضور الطلاب (Attendance QR) — v2.0 with web sync
+# AttendanceQR — حضور الطلاب
+
+Student attendance with QR cards: an Android app for lecturers that works offline (scan student cards, mark حاضر / متأخر / غائب /
+غائب بعذر / مجاز, export QR cards and reports) and syncs both ways with a web dashboard for admins and lecturers
+(subjects, sections, students, reports, warnings and charts).
+
+**Website:** https://app.attendanceqr.workers.dev · **Android APK:** [download latest](https://github.com/ahmed-azeez/attendanceQR/releases/latest/download/AttendanceQR.apk) ([all releases](https://github.com/ahmed-azeez/attendanceQR/releases/latest))
+
+**حضوري (offline-only app):** [download latest](https://github.com/ahmed-azeez/attendanceQR/raw/hudoori-apk/Hudoori.apk) — a separate phone-only app (one Excel file for all students, auto-split by department / stage / group); source on branch [`hudoori`](https://github.com/ahmed-azeez/attendanceQR/tree/hudoori).
+
+### Install on the phone
+1. Open the APK link above on the phone and download the file.
+2. Open it and allow «تثبيت التطبيقات من مصادر غير معروفة» once when Android asks.
+3. New versions install over the old one and keep the phone's data (every build is signed with the same key).
+
+The APK is built automatically by GitHub Actions on every push to `main` (`.github/workflows/build-apk.yml`).
+
+---
+
+## What changed in v2.9
+
+- Bottom bar in the header's teal gradient (white icons and labels); the selected round button stays white.
+- «＋ مادة جديدة» button on the subjects page (and the empty-state «＋»), in addition to the bar's «إضافة مادة».
+- v2.7–2.8.1: round selected button sunk into a notch that wraps it, one-spring transition; «إضافة مادة» and «مزامنة» are pages, not popups.
 
 ## What changed in v2.6 — bottom navigation bar
 

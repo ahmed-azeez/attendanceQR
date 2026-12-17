@@ -19,6 +19,8 @@ jobs:
           ./gradlew --no-daemon assembleRelease
           VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           mkdir -p out && cp app/build/outputs/apk/release/app-release.apk "out/AttendanceQR-v${VER}.apk"
+          # fixed name too, so README can link straight to .../releases/latest/download/AttendanceQR.apk
+          cp app/build/outputs/apk/release/app-release.apk out/AttendanceQR.apk
           echo "VER=${VER}" >> $GITHUB_ENV
       - uses: actions/upload-artifact@v4
         with: { name: AttendanceQR-apk, path: out/*.apk }
@@ -28,6 +30,7 @@ jobs:
           tag_name: v${{ env.VER }}-build${{ github.run_number }}
           name: AttendanceQR ${{ env.VER }} (build ${{ github.run_number }})
           files: out/*.apk
+          make_latest: true
           body: "ثبّت الملف AttendanceQR-v${{ env.VER }}.apk على هاتف Android (اسمح بتثبيت التطبيقات من مصادر غير معروفة مرة واحدة)."
       - name: Keep the latest APK on branch apk
         run: |
