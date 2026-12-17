@@ -1,5 +1,5 @@
-# AttendanceQR — حضور الطلاب
-
+# AttendanceQR - حضور الطلاب
+  
 Student attendance with QR cards: an Android app for lecturers that works offline (scan student cards, mark حاضر / متأخر / غائب /
 غائب بعذر / مجاز, export QR cards and reports) and syncs both ways with a web dashboard for admins and lecturers
 (subjects, sections, students, reports, warnings and charts).
